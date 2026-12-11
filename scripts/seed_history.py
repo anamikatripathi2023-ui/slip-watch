@@ -40,58 +40,63 @@ def add_email(db, org, vendor, po, when: datetime, subject: str, body: str, data
                       confidence=0.9, extractor="rules", created_at=when))
 
 
+def add_history(db, org: Organization) -> int:
+    """Add past delivered orders to `org`. Returns how many were added (0 if already there)."""
+    rnd = random.Random(7)
+    today = date.today()
+    if db.scalar(select(PurchaseOrder).where(PurchaseOrder.org_id == org.id, PurchaseOrder.po_number.like("PO-23%"))):
+        return 0
+    vendors = {v.name: v for v in db.scalars(select(Vendor).where(Vendor.org_id == org.id))}
+    n = 23001
+    for name, (lates, replies, items) in PROFILES.items():
+        v = vendors.get(name)
+        if not v:
+            continue
+        for k, late in enumerate(lates):
+            need_by = today - timedelta(days=rnd.randint(4, 56))
+            order = need_by - timedelta(days=rnd.randint(14, 21))
+            item = items[k % len(items)]
+            po = PurchaseOrder(org_id=org.id, vendor_id=v.id, po_number=f"PO-{n}", item=item, quantity=rnd.choice([100, 250, 500, 1000]),
+                               order_date=order, need_by_date=need_by, status="delivered", risk_level="delivered",
+                               delivered_at=datetime.combine(need_by + timedelta(days=late), time(15, 0)))
+            n += 1
+            db.add(po)
+            db.flush()
+            at = lambda d, h=11: datetime.combine(d, time(h, 0))  # noqa: E731
+            add_email(db, org, v, po, at(order + timedelta(days=rnd.choice(replies))), f"{po.po_number} confirmation",
+                      f"We confirm {po.po_number} for {item}. Delivery by {need_by:%d %b}.",
+                      {"status": "confirmed", "new_eta": need_by.isoformat()})
+            if late > 0:
+                warn = need_by - timedelta(days=rnd.randint(2, 4))
+                eta = need_by + timedelta(days=late)
+                add_email(db, org, v, po, at(warn), f"{po.po_number} delay",
+                          f"Dispatch of {po.po_number} is delayed. Revised delivery {eta:%d %b}.",
+                          {"status": "delayed", "new_eta": eta.isoformat()})
+                db.add(RiskEvent(org_id=org.id, po_id=po.id, level="at_risk", previous_level="on_track",
+                                 reasons=[f"Vendor ETA {eta:%d %b} is {late} day(s) after need-by ({need_by:%d %b})"],
+                                 evidence_quote=f"Dispatch of {po.po_number} is delayed. Revised delivery {eta:%d %b}.",
+                                 created_at=at(warn, 12), feedback=rnd.choice(["correct", "correct", "correct", None])))
+            ship = need_by + timedelta(days=max(late, 0) - 2)
+            add_email(db, org, v, po, at(ship), f"{po.po_number} dispatched",
+                      f"{po.po_number} dispatched today, LR no {rnd.randint(10_000_000, 99_999_999)}.",
+                      {"status": "dispatched"})
+    db.commit()
+    return n - 23001
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", default=None)
     args = ap.parse_args()
     init_db()
-    rnd = random.Random(7)
-    today = date.today()
     with SessionLocal() as db:
         q = select(Organization)
         org = db.scalar(q.where(Organization.name == args.name) if args.name else q.order_by(Organization.id))
         if not org:
             print("No organisation found. Run scripts.seed_demo first.")
             return
-        if db.scalar(select(PurchaseOrder).where(PurchaseOrder.org_id == org.id, PurchaseOrder.po_number.like("PO-23%"))):
-            print("History already added.")
-            return
-        vendors = {v.name: v for v in db.scalars(select(Vendor).where(Vendor.org_id == org.id))}
-        n = 23001
-        for name, (lates, replies, items) in PROFILES.items():
-            v = vendors.get(name)
-            if not v:
-                continue
-            for k, late in enumerate(lates):
-                need_by = today - timedelta(days=rnd.randint(4, 56))
-                order = need_by - timedelta(days=rnd.randint(14, 21))
-                item = items[k % len(items)]
-                po = PurchaseOrder(org_id=org.id, vendor_id=v.id, po_number=f"PO-{n}", item=item, quantity=rnd.choice([100, 250, 500, 1000]),
-                                   order_date=order, need_by_date=need_by, status="delivered", risk_level="delivered",
-                                   delivered_at=datetime.combine(need_by + timedelta(days=late), time(15, 0)))
-                n += 1
-                db.add(po)
-                db.flush()
-                at = lambda d, h=11: datetime.combine(d, time(h, 0))  # noqa: E731
-                add_email(db, org, v, po, at(order + timedelta(days=rnd.choice(replies))), f"{po.po_number} confirmation",
-                          f"We confirm {po.po_number} for {item}. Delivery by {need_by:%d %b}.",
-                          {"status": "confirmed", "new_eta": need_by.isoformat()})
-                if late > 0:
-                    warn = need_by - timedelta(days=rnd.randint(2, 4))
-                    eta = need_by + timedelta(days=late)
-                    add_email(db, org, v, po, at(warn), f"{po.po_number} delay",
-                              f"Dispatch of {po.po_number} is delayed. Revised delivery {eta:%d %b}.",
-                              {"status": "delayed", "new_eta": eta.isoformat()})
-                    db.add(RiskEvent(org_id=org.id, po_id=po.id, level="at_risk", previous_level="on_track",
-                                     reasons=[f"Vendor ETA {eta:%d %b} is {late} day(s) after need-by ({need_by:%d %b})"],
-                                     evidence_quote=f"Dispatch of {po.po_number} is delayed. Revised delivery {eta:%d %b}.",
-                                     created_at=at(warn, 12), feedback=rnd.choice(["correct", "correct", "correct", None])))
-                ship = need_by + timedelta(days=max(late, 0) - 2)
-                add_email(db, org, v, po, at(ship), f"{po.po_number} dispatched",
-                          f"{po.po_number} dispatched today, LR no {rnd.randint(10_000_000, 99_999_999)}.",
-                          {"status": "dispatched"})
-        db.commit()
-        print(f"Added {n - 23001} past orders with emails and flags to '{org.name}'.")
+        added = add_history(db, org)
+        print(f"Added {added} past orders with emails and flags to '{org.name}'." if added else "History already added.")
 
 
 if __name__ == "__main__":

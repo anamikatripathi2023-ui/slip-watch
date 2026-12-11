@@ -281,6 +281,7 @@ kbd{font:500 11px var(--mono);padding:1px 6px;border-radius:6px;border:1px solid
       <label for="key" style="color:var(--on-black-2)">Access key</label>
       <input id="key" placeholder="ss_…" autocomplete="off" spellcheck="false">
       <button class="pill" id="loginBtn">Open my dashboard</button>
+      <button class="pill" id="demoBtn" hidden style="background:transparent;color:var(--on-black);border:1px solid #33343c;margin-top:10px">View live demo</button>
       <div class="err" id="loginErr"></div>
     </div>
   </section>
@@ -818,6 +819,7 @@ document.addEventListener("click", async (e) => {
   if (!t) { if (e.target.id === "scrim") closeDrawer(); return; }
   try {
     if (t.id === "loginBtn") return login();
+    if (t.id === "demoBtn"){ $("#key").value = t.dataset.key; return login(); }
     if (t.id === "searchBtn" || t.id === "searchChip") return openSearch();
     if (t.dataset.k !== undefined) return pickSearch(+t.dataset.k);
     if (t.id === "reportBtn" || t.id === "reportBtn2"){ return downloadReport(t); }
@@ -895,6 +897,7 @@ document.addEventListener("mousedown", (e) => { if (e.target.id === "kbox") clos
   KEY = store.get("sw_key") || store.get("ss_key");
   if (KEY){ try { ORG = await api("/api/org"); store.set("sw_key", KEY); return boot(); } catch(e){} }
   $("#login").hidden = false;
+  try { const d = await (await fetch("/api/demo")).json(); if (d.enabled){ const b = $("#demoBtn"); b.dataset.key = d.key; b.hidden = false; } } catch(e){}
 })();
 </script>
 </body>

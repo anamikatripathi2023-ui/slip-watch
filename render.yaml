@@ -1,0 +1,16 @@
+# One-click deploy on Render (Blueprint). Free plan: sleeps after 15 min idle, ~1 min to wake.
+services:
+  - type: web
+    name: slip-watch
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DEMO_MODE          # rebuilds the demo company on every start + "View live demo" button
+        value: "true"
+      - key: DEMO_OWNER         # name shown in the demo greeting
+        value: Anamika
+      - key: ADMIN_TOKEN        # protects /admin/orgs (creating real customer accounts)
+        generateValue: true
+      - key: ANTHROPIC_API_KEY  # optional: turns on AI reading; Render asks you for it
+        sync: false

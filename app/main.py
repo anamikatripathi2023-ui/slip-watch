@@ -43,9 +43,21 @@ async def _scheduler():
                     log.exception("daily job failed for org %s", org.id)
 
 
+def _ensure_demo() -> None:
+    """In demo mode, (re)build the demo company whenever it's missing, e.g. after a free host wipes its disk."""
+    from scripts.seed_demo import create_demo
+
+    with SessionLocal() as db:
+        if not db.scalar(select(Organization).where(Organization.api_key == settings.demo_key)):
+            create_demo(db, owner=settings.demo_owner or None, api_key=settings.demo_key)
+            log.info("demo company created")
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    if settings.demo_mode:
+        _ensure_demo()
     log.info("Slip Watch started — extractor: %s", "LLM (" + settings.anthropic_model + ")" if settings.llm_enabled else "rules (set ANTHROPIC_API_KEY for AI extraction)")
     task = asyncio.create_task(_scheduler()) if settings.enable_scheduler else None
     yield
@@ -101,6 +113,11 @@ def org_out(org: Organization) -> dict:
 @app.get("/", include_in_schema=False)
 def index():
     return FileResponse(STATIC / "index.html")
+
+
+@app.get("/api/demo")
+def demo_info():
+    return {"enabled": settings.demo_mode, "key": settings.demo_key if settings.demo_mode else None}
 
 
 @app.get("/health")

@@ -108,25 +108,34 @@ def main():
         if org:
             print(f"Demo org already exists. API key: {org.api_key}")
             return
-        org = Organization(name=args.name, owner_name=args.owner, alert_emails=[], own_addresses=["demo-buyer.in"])
-        db.add(org)
-        db.flush()
-        for po, v, e, item, q, od, nb in pos:
-            vend = upsert_vendor(db, org.id, v, [e.split("@")[1]], [e])
-            db.add(PurchaseOrder(org_id=org.id, vendor_id=vend.id, po_number=po, item=item, quantity=q,
-                                 order_date=today + timedelta(days=od), need_by_date=today + timedelta(days=nb)))
-        db.commit()
-        for p in db.scalars(select(PurchaseOrder).where(PurchaseOrder.org_id == org.id)):
-            reevaluate_po(db, org, p, today, send_alerts=False)
-        db.commit()
-        for i, (frm, subj, body, off, *to) in enumerate(emails, 1):
-            when = datetime.combine(today + timedelta(days=off), time(10, 30) if not to else time(9, 15))
-            process_email(db, org, parse_eml(to_eml(frm, subj, body, when, i, *to)), today)
+        org = create_demo(db, args.name, args.owner)
         print(f"Created demo org '{org.name}'.\nAPI key: {org.api_key}\nInbound token: {org.inbound_token}")
-    from scripts.seed_history import main as add_history  # past orders for scorecards and trends
-    import sys
-    sys.argv = [sys.argv[0], "--name", args.name]
-    add_history()
+
+
+def create_demo(db, name: str = "Demo Buyer Pvt Ltd", owner: str | None = None, api_key: str | None = None) -> Organization:
+    """Build the full demo company (open orders, vendor emails, sent POs, 8 weeks of history)."""
+    from scripts.seed_history import add_history
+
+    today = date.today()
+    pos, emails = build(today)
+    org = Organization(name=name, owner_name=owner, alert_emails=[], own_addresses=["demo-buyer.in"])
+    if api_key:
+        org.api_key = api_key
+    db.add(org)
+    db.flush()
+    for po, v, e, item, q, od, nb in pos:
+        vend = upsert_vendor(db, org.id, v, [e.split("@")[1]], [e])
+        db.add(PurchaseOrder(org_id=org.id, vendor_id=vend.id, po_number=po, item=item, quantity=q,
+                             order_date=today + timedelta(days=od), need_by_date=today + timedelta(days=nb)))
+    db.commit()
+    for p in db.scalars(select(PurchaseOrder).where(PurchaseOrder.org_id == org.id)):
+        reevaluate_po(db, org, p, today, send_alerts=False)
+    db.commit()
+    for i, (frm, subj, body, off, *to) in enumerate(emails, 1):
+        when = datetime.combine(today + timedelta(days=off), time(10, 30) if not to else time(9, 15))
+        process_email(db, org, parse_eml(to_eml(frm, subj, body, when, i, *to)), today)
+    add_history(db, org)
+    return org
 
 
 if __name__ == "__main__":

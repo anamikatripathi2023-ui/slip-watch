@@ -41,6 +41,11 @@ class Settings:
     wa_api_version: str = field(default_factory=lambda: os.getenv("WA_API_VERSION", "v21.0"))
     inbound_domain: str = field(default_factory=lambda: os.getenv("INBOUND_DOMAIN", "in.slipwatch.app"))
 
+    # Public demo: rebuilds a demo company on start and shows a "View live demo" button on the login page.
+    demo_mode: bool = field(default_factory=lambda: _bool("DEMO_MODE", False))
+    demo_key: str = field(default_factory=lambda: os.getenv("DEMO_KEY", "demo-slipwatch"))
+    demo_owner: str = field(default_factory=lambda: os.getenv("DEMO_OWNER", ""))
+
     # Jobs / data
     enable_scheduler: bool = field(default_factory=lambda: _bool("ENABLE_SCHEDULER", False))
     scheduler_interval_hours: float = field(default_factory=lambda: float(os.getenv("SCHEDULER_INTERVAL_HOURS", "24")))

@@ -87,6 +87,15 @@ Add an MX record for `INBOUND_DOMAIN` as your provider instructs, and use a catc
 
 Uses Meta's WhatsApp Cloud API. In Meta for Developers, create a WhatsApp Business app and get a phone number ID and an access token. Then create a message template named `slipwatch_alert` (category: Utility) with the body `Slip Watch alert: {{1}}`, and wait for it to be approved. Set `WA_TOKEN`, `WA_PHONE_NUMBER_ID` and `WA_TEMPLATE`, and add the buyer's number in Setup. Instant alerts (At risk / Late) are then sent on WhatsApp too.
 
+## Live demo on Render (free)
+
+1. Push this repo to GitHub.
+2. On render.com: **New → Blueprint**, pick this repo. `render.yaml` sets everything up.
+3. When asked for `ANTHROPIC_API_KEY`, paste your key, or leave it empty for rules mode.
+4. Open the `…onrender.com` link and click **View live demo**.
+
+Demo mode rebuilds the demo company whenever the service starts. That matters because Render's free plan wipes local files when the service sleeps. Anyone with the link can click into the demo, so don't put real customer data on a demo deployment.
+
 ## Deploy
 
 Any Docker host works (Render, Railway, Fly.io, AWS ECS/App Runner):
