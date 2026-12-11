@@ -1,0 +1,9 @@
+po_number,vendor_name,vendor_email,item,quantity,order_date,need_by_date
+PO-24001,Acme Steel Pvt Ltd,dispatch@acmesteel.in,MS sheet 2mm,500,2026-11-29,2026-12-17
+PO-24002,Shenzhen Brightway Electronics,sales@brightway-elec.com,PCB assembly rev C,1000,2026-11-21,2026-12-26
+PO-24003,Gorakhpur Packaging Co,orders@gkppack.co.in,Corrugated boxes 3-ply,2000,2026-12-01,2026-12-14
+PO-24004,Kanpur Polymers,info@kanpurpolymers.in,HDPE granules,750,2026-12-06,2026-12-31
+PO-24005,Shenzhen Brightway Electronics,sales@brightway-elec.com,LED driver board,400,2026-12-03,2026-12-23
+PO-24006,Acme Steel Pvt Ltd,dispatch@acmesteel.in,GI pipe 1 inch,300,2026-12-02,2026-12-20
+PO-24007,Lucknow Fasteners,accounts@lkofasteners.com,SS bolt M8,5000,2026-11-16,2026-12-09
+PO-24008,Delhi Label House,print@delhilabels.in,Printed label rolls,60,2026-12-05,2026-12-18
